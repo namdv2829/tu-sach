@@ -1,0 +1,80 @@
+// Chạy: node tro-ly/tests/calc.test.js — các kết quả mong đợi được tính tay độc lập.
+const assert = require('assert');
+const C = require('../calc.js');
+let n = 0;
+const eq = (a, b, msg) => { assert.deepStrictEqual(a, b, msg); n++; };
+
+// làm tròn
+eq(C.round(1.005, 2), 1.01, '1.005 → 1.01');
+eq(C.round(2.5), 3); eq(C.round(-2.5), -3); eq(C.round(1066185.4708), 1066185);
+eq(C.floor(0.29 * 100), 29, 'floor 28.999… vẫn là 29');
+
+// đọc số tiền
+eq(C.parseAmount('50k'), 50000);
+eq(C.parseAmount('1,5tr'), 1500000);
+eq(C.parseAmount('1.5tr'), 1500000);
+eq(C.parseAmount('2 tr'), 2000000);
+eq(C.parseAmount('1.234.567'), 1234567);
+eq(C.parseAmount('85000'), 85000);
+eq(C.parseAmount('12.50'), 12.5);
+eq(C.parseAmount('12,5'), 12.5);
+eq(C.parseAmount('1,234.56'), 1234.56);
+eq(C.parseAmount('1.234,56'), 1234.56);
+eq(C.parseAmount('1,234'), 1234);
+eq(C.parseAmount('120.000đ'), 120000);
+assert(Number.isNaN(C.parseAmount('abc'))); assert(Number.isNaN(C.parseAmount('1.2.3k'))); n += 2;
+
+// quy đổi: 1.000 JPY × 166,5 = 166.500 đ; phí 2,5% = 4.162,5 → 4.163; tổng 170.663
+eq(C.fx(1000, 166.5, 2.5), { base: 166500, fee: 4163, total: 170663 });
+// 12,99 USD × 25.450 = 330.595,5 → 330.596
+eq(C.fx(12.99, 25450, 0), { base: 330596, fee: 0, total: 330596 });
+eq(C.fxBack(1000000, 166.5, 'JPY'), 6006, '1 tr ÷ 166,5 = 6006,006 → 6006 yên');
+eq(C.fxBack(1000000, 25450, 'USD'), 39.29, '1 tr ÷ 25.450 = 39,2927 → 39,29');
+
+// hoàn tiền: 20% × 600.000 = 120.000; trần 100.000 đã dùng 30.000 → còn 70.000
+eq(C.cashback(600000, 20, 0, 0).value, 120000);
+eq(C.cashback(600000, 20, 100000, 30000), { value: 70000, raw: 120000, capped: true, left: 0 });
+eq(C.cashback(333333, 5).value, 16666, '16.666,65 làm tròn xuống');
+
+// mỗi ngày còn được tiêu: ngày 10/12 (tháng 31 ngày) → còn 22 ngày; (4.000.000 − 1.250.000) ÷ 22 = 125.000
+eq(C.dailyAllowance(4000000, 1250000, new Date(2026, 11, 10)), { daysLeft: 22, remain: 2750000, perDay: 125000 });
+eq(C.dailyAllowance(2000000, 2100000, new Date(2027, 1, 28)).perDay, 0);
+eq(C.dailyAllowance(1, 0, new Date(2028, 1, 1)).daysLeft, 29, 'tháng 2/2028 nhuận');
+
+// trả góp dư nợ giảm dần: 12 tr, 12%/năm, 12 tháng → 12.000.000 × 0,01 ÷ (1 − 1,01^−12) = 1.066.185,47 → 1.066.185
+const a = C.annuity(12000000, 12, 12);
+eq(a.pmt, 1066185);
+eq(a.rows[11].balance, 0, 'dư nợ cuối kỳ về 0');
+eq(a.rows.reduce((s, r) => s + r.principal, 0), 12000000, 'tổng gốc đúng bằng khoản vay');
+eq(a.rows[0].interest, 120000);
+assert(Math.abs(a.totalInterest - 794226) <= 12); n++; // 12 × 1.066.185,47 − 12 tr ≈ 794.225,6 (lệch vì làm tròn từng tháng)
+// lãi phẳng: lãi tháng 120.000; gốc 1.000.000 → 1.120.000/tháng, tổng lãi 1.440.000
+const f = C.flat(12000000, 12, 12);
+eq([f.pmt, f.totalInterest, f.rows[11].balance], [1120000, 1440000, 0]);
+const f7 = C.flat(10000000, 0, 3);
+eq(f7.rows.map(r => r.principal), [3333333, 3333333, 3333334], 'tháng cuối gánh phần lẻ');
+// 0% lãi, phí chuyển đổi 3% trên 12 tr, 12 tháng × 1 tr: lãi thực tế ≈ 5,66%/năm (IRR tháng 0,4717%, đối chiếu bằng scipy brentq)
+eq(C.effectiveRate(12000000, 360000, Array(12).fill(1000000)), 5.66);
+eq(C.effectiveRate(12000000, 0, Array(12).fill(1000000)), 0);
+// IRR của khoản niên kim 12%/năm không phí phải ra lại ≈ 12%
+assert(Math.abs(C.effectiveRate(12000000, 0, a.rows.map(r => r.pay)) - 12) < 0.01); n++;
+
+// chia hóa đơn: 1.000.000, phí DV 5% = 50.000, VAT 8% trên 1.050.000 = 84.000 → 1.134.000 ÷ 3 = 378.000
+const s = C.split({ subtotal: 1000000, scPct: 5, taxPct: 8, taxOnSc: true, people: 3, cur: 'VND' });
+eq([s.sc, s.tax, s.tip, s.total], [50000, 84000, 0, 1134000]);
+eq(s.shares, [378000, 378000, 378000]);
+// 100 USD, thuế 8,875%, tip 18% trên tiền món, 3 người: thuế 8,88; tip 18; tổng 126,88 → 42,30 + 42,29 + 42,29
+const u = C.split({ subtotal: 100, taxPct: 8.875, tipPct: 18, people: 3, cur: 'USD' });
+eq([u.tax, u.tip, u.total], [8.88, 18, 126.88]);
+eq(u.shares, [42.3, 42.29, 42.29]);
+eq(Math.round(u.shares.reduce((x, y) => x + y, 0) * 100), 12688, 'tổng các phần = tổng hóa đơn');
+// làm tròn mỗi người lên 10.000: 1.000.000 ÷ 3 = 333.333,3 → 340.000; thu 1.020.000, dư 20.000
+eq(C.split({ subtotal: 1000000, people: 3, roundTo: 10000 }).roundedUp, { each: 340000, collected: 1020000, surplus: 20000 });
+// 10.000 yên chia 3 → 3334 + 3333 + 3333
+eq(C.split({ subtotal: 10000, people: 3, cur: 'JPY' }).shares, [3334, 3333, 3333]);
+
+// số ngày: 10/12/2026 → 1/3/2027 = 21 + 31 + 28 + 1 = 81
+eq(C.daysBetween(new Date(2026, 11, 10), new Date(2027, 2, 1)), 81);
+eq(C.daysBetween(new Date(2027, 2, 27, 23), new Date(2027, 2, 28, 1)), 1);
+
+console.log('OK — ' + n + ' kiểm tra đều đúng');
