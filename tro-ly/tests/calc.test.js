@@ -119,3 +119,15 @@ an = C.annualNext(5, 12, 1990, NOWQ); eq([C.daysBetween(NOWQ, an.date), an.age, 
 an = C.annualNext(29, 2, 2000, NOWQ); eq([an.date.getMonth(), an.date.getDate()], [1, 28], '29/2 → 28/2/2027');
 an = C.annualNext(29, 2, null, new Date(2027, 2, 1)); eq([an.date.getFullYear(), an.date.getDate()], [2028, 29], '2028 nhuận');
 console.log('Quỹ & ngày hằng năm: OK — tổng ' + n + ' kiểm tra');
+
+// ---- nhận ra mua hộ ----
+eq(C.buyFor('mua hộ acb'), { who: 'Acb' });
+eq(C.buyFor('Mua giùm cho chị Lan'), { who: 'Chị Lan' });
+eq(C.buyFor('mua dùm'), { who: '' });
+eq(C.buyFor('Shopee mua hộ Hùng'), { who: 'Hùng' });
+eq(C.buyFor('trả hộ anh Tuấn tiền taxi'), { who: 'Anh Tuấn' });
+eq(C.buyFor('đặt giúp em Mai'), { who: 'Em Mai' });
+eq(C.buyFor('Cà phê'), null);
+eq(C.buyFor('mua hộp sữa'), null, '"hộp" không phải "hộ"');
+eq(C.buyFor('thợ mua'), null);
+console.log('Mua hộ: OK — tổng ' + n + ' kiểm tra');

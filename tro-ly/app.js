@@ -305,15 +305,18 @@ function previewTx() {
   const el = $('#fxprev'), raw = $('#amt').value.trim(), amt = num(raw), cur = $('#cur').value;
   if (!raw) { el.textContent = 'Gõ 50k, 1,5tr hoặc 85000'; return null; }
   if (!(amt > 0)) { el.textContent = 'Chưa đọc được số tiền'; return null; }
-  if (cur === 'VND') { el.textContent = money(amt); return { amt, cur, rate: 1, base: amt, fee: 0, vnd: amt }; }
+  const bf = KIND === 'out' && C.buyFor($('#note').value), tag = bf ? ' · mua hộ' + (bf.who ? ' ' + bf.who : '') + ': ghi vào Ai nợ ai, không tính chi tiêu' : '';
+  if (cur === 'VND') { el.textContent = money(amt) + tag; return { amt, cur, rate: 1, base: amt, fee: 0, vnd: amt }; }
   const rate = rateOf(cur);
   if (!(rate > 0)) { el.textContent = 'Nhập tỷ giá ' + cur + ' ở ô bên dưới'; return null; }
   const r = C.fx(amt, rate, KIND === 'in' ? 0 : (cardOf($('#card').value).fee || 0));
-  el.textContent = money(amt, cur) + ' = ' + money(r.base) + (r.fee ? ' + phí ' + money(r.fee) + ' = ' + money(r.total) : '');
+  el.textContent = money(amt, cur) + ' = ' + money(r.base) + (r.fee ? ' + phí ' + money(r.fee) + ' = ' + money(r.total) : '') + tag;
   return { amt, cur, rate, base: r.base, fee: r.fee, vnd: r.total };
 }
 function saveSheet() {
   const p = previewTx(); if (!p) { $('#amt').focus(); toast('Kiểm tra lại số tiền'); return; }
+  const bf = KIND === 'out' && C.buyFor($('#note').value);
+  if (bf) return saveBuyFor(p, bf);
   const t = Object.assign({ id: EDIT ? EDIT.id : uid(), kind: KIND, date: $('#dt').value || TODAY, cat: $('#cat').value, card: KIND === 'in' ? '' : $('#card').value, note: $('#note').value.trim().slice(0, 80) }, p);
   if (p.cur !== 'VND' && (!S.rates[p.cur] || S.rates[p.cur].rate !== p.rate)) S.rates[p.cur] = { rate: p.rate, date: TODAY };
   if (EDIT) S.tx[S.tx.findIndex(x => x.id === EDIT.id)] = t; else S.tx.push(t);
@@ -323,6 +326,20 @@ function saveSheet() {
   const wasEdit = !!EDIT;
   persist(); $('#sheet').close(); render();
   toast((wasEdit ? 'Đã lưu ' : 'Đã ghi ') + (t.kind === 'in' ? '+' : '') + money(t.vnd));
+}
+// Mua hộ / trả hộ: là tiền ứng cho người khác, ghi vào "Ai nợ ai" (gộp vào khoản đang mở cùng tên), không tính chi tiêu
+function saveBuyFor(p, bf) {
+  const who = bf.who || 'Mua hộ', date = $('#dt').value || TODAY, card = $('#card').value, note = $('#note').value.trim();
+  if (p.cur !== 'VND' && (!S.rates[p.cur] || S.rates[p.cur].rate !== p.rate)) S.rates[p.cur] = { rate: p.rate, date: TODAY };
+  const old = EDIT; let d = S.debts.find(x => !x.done && x.dir === 'owe_me' && x.who.toLowerCase() === who.toLowerCase()), prev = null;
+  if (d) { prev = { amt: d.amt, note: d.note }; d.amt += p.vnd; d.note = ((d.note ? d.note + '; ' : '') + dm(date) + ' ' + money(p.vnd)).slice(-200); }
+  else { d = { id: uid(), who, amt: p.vnd, paid: 0, dir: 'owe_me', date, note: (note + ' · ' + card).slice(0, 80), done: false }; S.debts.push(d); }
+  if (old) S.tx = S.tx.filter(x => x.id !== old.id);
+  S.ui.card = card; persist(); $('#sheet').close(); render();
+  toast(who + ' nợ bạn ' + money(p.vnd) + ' · không tính chi tiêu', 6000, 'Hoàn tác', () => {
+    if (prev) Object.assign(d, prev); else S.debts = S.debts.filter(x => x !== d);
+    if (old) S.tx.push(old); persist(); render(); toast('Đã hoàn tác');
+  });
 }
 function openEvent(ev, day) {
   EDIT = ev || null; EDIT_EV = true;
@@ -592,7 +609,7 @@ $('#form').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.
 $('#qtext').addEventListener('input', quick);
 $('#qtext').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveEvent(false); } });
 $('#amt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveSheet(); } });
-['#amt', '#card', '#rate'].forEach(s => $(s).addEventListener('input', previewTx));
+['#amt', '#card', '#rate', '#note'].forEach(s => $(s).addEventListener('input', previewTx));
 $('#cur').addEventListener('change', () => { syncRate(); previewTx(); });
 $('#taskf').addEventListener('submit', e => { e.preventDefault(); const v = $('#taskin').value.trim(); if (!v) return; addTask(v); $('#taskin').value = ''; $('#taskprev').textContent = 'Gõ kèm hạn nếu có: mai, thứ 6, 20/12…'; });
 $('#taskin').addEventListener('input', () => { const v = $('#taskin').value.trim(), r = v ? C.parseQuick(v, NOW) : null; $('#taskprev').textContent = r && r.hasDate ? 'Hạn: ' + DOW[fromKey(r.date).getDay()] + ' ' + dm(r.date) + ' · ' + r.title : 'Gõ kèm hạn nếu có: mai, thứ 6, 20/12…'; });
@@ -608,7 +625,7 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded && !$('#sheet').open && !$('#form').open) { reloaded = true; location.reload(); } });
   navigator.serviceWorker.register('sw.js').then(reg => { document.addEventListener('visibilitychange', () => { if (!document.hidden && navigator.onLine) reg.update().catch(() => {}); }); }).catch(() => {});
 }
-$('#ver').textContent = 'Phiên bản 3.4 · chạy offline · dữ liệu chỉ lưu trên máy này';
+$('#ver').textContent = 'Phiên bản 3.5 · chạy offline · dữ liệu chỉ lưu trên máy này';
 
 fillSelects(); render();
 setList(S.ui.list === 'shop' ? 'shop' : 'task');

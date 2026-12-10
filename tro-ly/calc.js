@@ -279,6 +279,16 @@
     return { date: dt, days: daysBetween(base, dt), age: birthYear ? y - birthYear : null };
   }
 
-  const Calc = { fundPlan, annualNext, parseQuick, ics, parsePercent, round, floor, dec, parseAmount, fx, fxBack, cashback, dailyAllowance, annuity, flat, effectiveRate, split, daysBetween };
+  // Nhận ra khoản mua hộ trong ghi chú: "mua hộ acb", "Mua giùm cho chị Lan", "trả dùm anh Hùng tiền taxi"
+  // → { who } (who rỗng nếu không ghi tên); không phải mua hộ → null
+  function buyFor(note) {
+    const m = String(note || '').trim().match(/(?:^|\s)(?:mua|trả|ứng|đặt)\s+(?:hộ|giùm|dùm|giúp)(?=\s|$)\s*(.*)$/i);
+    if (!m) return null;
+    let who = m[1].replace(/^(cho|cho bạn|bạn)\s+/i, '').trim();
+    who = who.split(/\s+(?:tiền|món|đơn|cái|ly|hộp)\b/i)[0].trim().slice(0, 40);
+    return { who: who ? who.charAt(0).toUpperCase() + who.slice(1) : '' };
+  }
+
+  const Calc = { buyFor, fundPlan, annualNext, parseQuick, ics, parsePercent, round, floor, dec, parseAmount, fx, fxBack, cashback, dailyAllowance, annuity, flat, effectiveRate, split, daysBetween };
   if (typeof module !== 'undefined' && module.exports) module.exports = Calc; else g.Calc = Calc;
 })(this);
