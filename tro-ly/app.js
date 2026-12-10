@@ -15,7 +15,7 @@ const uid = () => Date.now() + Math.floor(Math.random() * 1000);
 const CHECK = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.3l2.7 2.7L11 4.5"/></svg>';
 
 const CURS = ['VND', 'USD', 'EUR', 'JPY', 'KRW', 'CNY', 'THB', 'SGD', 'TWD', 'HKD', 'MYR', 'AUD', 'GBP'];
-const OUT_CATS = [['an', 'Ăn uống'], ['mua', 'Mua sắm'], ['nha', 'Tiền nhà'], ['hd', 'Hóa đơn, điện nước'], ['ai', 'Dịch vụ AI'], ['dl', 'Du lịch'], ['dc', 'Đi lại'], ['khac', 'Khác']];
+const OUT_CATS = [['an', 'Ăn uống'], ['mua', 'Mua sắm'], ['sieuthi', 'Siêu thị'], ['nha', 'Tiền nhà'], ['hd', 'Hóa đơn, điện nước'], ['ai', 'Dịch vụ AI'], ['dl', 'Du lịch'], ['dc', 'Đi lại'], ['cn', 'Chuyển cho cá nhân'], ['khac', 'Khác']];
 const IN_CATS = [['luong', 'Lương'], ['ck', 'Chuyển khoản đến'], ['hoan', 'Hoàn tiền từ thẻ'], ['vao_khac', 'Tiền vào khác']];
 const catName = id => ([...OUT_CATS, ...IN_CATS].find(c => c[0] === id) || [, id])[1];
 const catFromName = s => { s = String(s || '').toLowerCase().trim(); const c = OUT_CATS.find(([, n]) => n.toLowerCase().startsWith(s) || s && n.toLowerCase().includes(s)); return s && c ? c[0] : 'khac'; };
@@ -577,6 +577,7 @@ document.addEventListener('click', async e => {
     }
   }
 });
+$('#b-file').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; try { $('#b-in').value = (await f.text()).trim(); $('#b-imp').click(); } catch (er) { toast('Không đọc được file'); } e.target.value = ''; });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button]')) { e.preventDefault(); e.target.click(); } });
 for (const d of ['#sheet', '#form']) $(d).addEventListener('click', e => { if (e.target === $(d)) $(d).close(); });
 $('#sheet').addEventListener('close', () => { PENDING = null; EDIT = null; $('#kindseg').hidden = false; });
@@ -597,7 +598,7 @@ if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(reg => { reg.addEventListener('updatefound', () => { const w = reg.installing; w && w.addEventListener('statechange', () => { if (w.state === 'activated' && had) toast('Đã có bản mới, dùng từ lần mở sau', 4000); }); }); }).catch(() => {});
 }
-$('#ver').textContent = 'Phiên bản 3.1 · chạy offline · dữ liệu chỉ lưu trên máy này';
+$('#ver').textContent = 'Phiên bản 3.2 · chạy offline · dữ liệu chỉ lưu trên máy này';
 
 fillSelects(); render();
 setList(S.ui.list === 'shop' ? 'shop' : 'task');

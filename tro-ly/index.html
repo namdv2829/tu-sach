@@ -198,7 +198,9 @@ textarea{width:100%;border:0;background:var(--card);border-radius:12px;padding:1
       <div class="row tap" id="b-exp" role="button" tabindex="0"><span class="main">Tải file sao lưu</span><span class="chev">›</span></div>
       <div class="row tap" id="b-copy" role="button" tabindex="0"><span class="main">Sao chép mã sao lưu</span><span class="chev">›</span></div></div>
     <p class="foot">Dữ liệu chỉ nằm trên máy này. Thỉnh thoảng sao chép mã và cất vào Ghi chú.</p>
-    <p class="hdr">Khôi phục hoặc nạp cấu hình</p><textarea id="b-in" placeholder="Dán mã vào đây"></textarea>
+    <p class="hdr">Khôi phục, nạp cấu hình hoặc thêm giao dịch</p><div class="group"><label class="row tap" style="cursor:pointer"><span class="main add">Chọn file (.json) từ máy</span><span class="chev">›</span><input type="file" id="b-file" accept=".json,.txt,application/json,text/plain" hidden></label></div>
+    <p class="foot">Hoặc dán mã vào ô dưới rồi bấm Khôi phục.</p>
+    <textarea id="b-in" placeholder="Dán mã vào đây" style="margin-top:10px"></textarea>
     <button class="btn plain" type="button" id="b-imp" style="margin-top:10px">Khôi phục từ mã đã dán</button>
     <p class="foot" id="ver" style="margin:20px 16px"></p>
   </section>
