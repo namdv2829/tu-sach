@@ -345,6 +345,10 @@ document.addEventListener('click', async e => {
   if (t.id === 'b-imp') {
     const raw = $('#b-in').value.trim(); if (!raw) return toast('Dán mã sao lưu trước.');
     let o; try { o = JSON.parse(raw.startsWith('{') ? raw : b64dec(raw)); } catch (er) { return toast('Mã sao lưu không đọc được.'); }
+    if (o && o.cfg && !Array.isArray(o.tx)) { // mã cấu hình (không có khoản chi): chỉ nạp cài đặt, giữ dữ liệu đã ghi
+      if (await ask('Nạp cấu hình cá nhân (ngân sách, thẻ, nhắc lịch, mốc học)? Khoản chi và thói quen đã ghi vẫn giữ nguyên.')) { S.cfg = Object.assign(blank().cfg, o.cfg); if (Array.isArray(o.les) && !S.les.length) S.les = o.les.filter(n => n >= 1 && n <= 25); persist(); fillSelects(); render(); rSettings(); $('#b-in').value = ''; toast('Đã nạp cấu hình.'); }
+      return;
+    }
     if (!validData(o)) return toast('Mã sao lưu không đúng định dạng.');
     if (await ask('Khôi phục sẽ thay toàn bộ dữ liệu hiện tại trên máy này bằng bản sao lưu (' + o.tx.length + ' khoản chi). Tiếp tục?')) { S = Object.assign(blank(), o); persist(); fillSelects(); render(); rSettings(); $('#b-in').value = ''; toast('Đã khôi phục.'); }
   }
@@ -381,7 +385,7 @@ if ('serviceWorker' in navigator) {
     reg.addEventListener('updatefound', () => { const w = reg.installing; w && w.addEventListener('statechange', () => { if (w.state === 'activated' && had) toast('Đã tải bản mới, sẽ dùng từ lần mở sau.', 4000); }); });
   }).catch(() => {});
 }
-$('#ver').textContent = 'Phiên bản 1.0 · dữ liệu chỉ lưu trên máy này';
+$('#ver').textContent = 'Phiên bản 1.0.1 · dữ liệu chỉ lưu trên máy này';
 
 /* ---------- khởi động ---------- */
 fillSelects();
