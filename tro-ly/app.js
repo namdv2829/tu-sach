@@ -361,6 +361,22 @@ function exportIcs(e) {
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
 }
 
+/* ---------- ghi chi nhanh ---------- */
+let TAP = null;
+function quickSpend(p, amt) {
+  const tx = { id: uid(), kind: 'out', date: TODAY, cat: p.cat, card: curCard(), note: p.t, amt, cur: 'VND', rate: 1, base: amt, fee: 0, vnd: amt };
+  S.tx.push(tx); persist(); render();
+  toast('Đã ghi ' + p.t + ' ' + money(amt), 5000, 'Hoàn tác', () => { S.tx = S.tx.filter(x => x !== tx); persist(); render(); toast('Đã hoàn tác'); });
+}
+function presetForm(p) {
+  const read = () => num($('#fm-body [data-f=amt]').value);
+  openForm({ title: p.t, saveLabel: 'OK', info: 'Giá mặc định ' + money(p.amt) + ' · ' + catName(p.cat) + ' · ' + curCard(),
+    fields: [{ id: 'amt', label: 'Số tiền lần này', type: 'amount', value: p.amt.toLocaleString('vi-VN') }],
+    save: v => { if (!(v.amt > 0)) { toast('Nhập số tiền'); return false; } quickSpend(p, v.amt); return true; },
+    extras: [{ label: 'Ghi và đặt làm giá mặc định', fn: () => { const a = read(); if (!(a > 0)) { toast('Nhập số tiền'); return 'keep'; } p.amt = a; quickSpend(p, a); return true; } }] });
+  setTimeout(() => { const el = $('#fm-body [data-f=amt]'); if (el) el.select(); }, 60);
+}
+
 /* ---------- biểu mẫu nhỏ: việc, quỹ, nợ, ghi chú ---------- */
 function addTask(text) {
   const r = C.parseQuick(text, NOW);
@@ -491,7 +507,13 @@ document.addEventListener('click', async e => {
   const ds = t.dataset;
   if (ds.go) return go(ds.go);
   if (ds.add !== undefined) { const v = view(); if (v === 'viec') { $(LIST === 'shop' ? '#shopin' : '#taskin').focus(); return; } return openSheet(null, v === 'thang' ? SEL : TODAY); }
-  if (ds.pre) { const p = S.cfg.presets[+ds.pre]; if (!p) return; const tx = { id: uid(), kind: 'out', date: TODAY, cat: p.cat, card: curCard(), note: p.t, amt: p.amt, cur: 'VND', rate: 1, base: p.amt, fee: 0, vnd: p.amt }; S.tx.push(tx); persist(); render(); toast('Đã ghi ' + p.t + ' ' + money(p.amt), 5000, 'Hoàn tác', () => { S.tx = S.tx.filter(x => x !== tx); persist(); render(); toast('Đã hoàn tác'); }); return; }
+  if (ds.pre) { // chạm 1 lần: ghi ngay theo giá mặc định · chạm 2 lần: sửa giá rồi bấm OK
+    const i = +ds.pre, p = S.cfg.presets[i]; if (!p) return;
+    if (TAP && TAP.i === i) { clearTimeout(TAP.t); TAP = null; return presetForm(p); }
+    if (TAP) clearTimeout(TAP.t);
+    TAP = { i, t: setTimeout(() => { TAP = null; quickSpend(p, p.amt); }, 300) };
+    return;
+  }
   if (ds.recgo || ds.recskip) {
     const k = ds.recgo || ds.recskip, r = S.cfg.recurring.find(x => recKey(TODAY.slice(0, 7), x) === k); if (!r) return;
     if (ds.recskip) { S.recDone[k] = 'skip'; persist(); render(); toast('Đã bỏ qua tháng này', 5000, 'Hoàn tác', () => { delete S.recDone[k]; persist(); render(); }); return; }
@@ -542,6 +564,13 @@ document.addEventListener('click', async e => {
     case 'b-imp': {
       const raw = $('#b-in').value.trim(); if (!raw) return toast('Dán mã trước');
       let o; try { o = JSON.parse(raw.startsWith('{') ? raw : b64dec(raw)); } catch (er) { return toast('Mã không đọc được'); }
+      if (o && o.merge === true && Array.isArray(o.tx)) { // gói giao dịch bổ sung: chỉ thêm những khoản chưa có, không đụng dữ liệu khác
+        const have = new Set(S.tx.map(x => String(x.id))), add = o.tx.filter(x => x && x.id && x.date && x.vnd > 0 && !have.has(String(x.id)));
+        const inn = add.filter(x => x.kind === 'in').reduce((s, x) => s + x.vnd, 0), out = add.filter(x => x.kind !== 'in').reduce((s, x) => s + x.vnd, 0);
+        if (!add.length) return toast('Các giao dịch này đã có trong app');
+        if (await ask('Thêm ' + add.length + ' giao dịch (' + (o.label || '') + '): tiền vào ' + money(inn) + ', tiền ra ' + money(out) + '. Giao dịch đã có sẽ không bị lặp.', 'Thêm')) { add.forEach(x => { if (!x.kind) x.kind = 'out'; S.tx.push(x); }); persist(); render(); $('#b-in').value = ''; toast('Đã thêm ' + add.length + ' giao dịch'); }
+        return;
+      }
       if (o && o.cfg && !Array.isArray(o.tx)) { if (await loadConfig(o)) { $('#b-in').value = ''; rSettings(); } return; }
       if (!(o && o.cfg && Array.isArray(o.tx))) return toast('Mã không đúng định dạng');
       if (await ask('Khôi phục sẽ thay toàn bộ dữ liệu trên máy này bằng bản sao lưu (' + o.tx.length + ' khoản thu chi). Tiếp tục?')) { S = normalize(o); persist(); fillSelects(); render(); rSettings(); $('#b-in').value = ''; toast('Đã khôi phục'); }
@@ -568,7 +597,7 @@ if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(reg => { reg.addEventListener('updatefound', () => { const w = reg.installing; w && w.addEventListener('statechange', () => { if (w.state === 'activated' && had) toast('Đã có bản mới, dùng từ lần mở sau', 4000); }); }); }).catch(() => {});
 }
-$('#ver').textContent = 'Phiên bản 3.0 · chạy offline · dữ liệu chỉ lưu trên máy này';
+$('#ver').textContent = 'Phiên bản 3.1 · chạy offline · dữ liệu chỉ lưu trên máy này';
 
 fillSelects(); render();
 setList(S.ui.list === 'shop' ? 'shop' : 'task');
