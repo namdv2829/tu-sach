@@ -564,11 +564,18 @@ document.addEventListener('click', async e => {
     case 'b-imp': {
       const raw = $('#b-in').value.trim(); if (!raw) return toast('Dán mã trước');
       let o; try { o = JSON.parse(raw.startsWith('{') ? raw : b64dec(raw)); } catch (er) { return toast('Mã không đọc được'); }
-      if (o && o.merge === true && Array.isArray(o.tx)) { // gói giao dịch bổ sung: chỉ thêm những khoản chưa có, không đụng dữ liệu khác
-        const have = new Set(S.tx.map(x => String(x.id))), add = o.tx.filter(x => x && x.id && x.date && x.vnd > 0 && !have.has(String(x.id)));
+      if (o && o.merge === true && Array.isArray(o.tx)) { // gói bổ sung: thêm khoản chưa có, gỡ khoản được chỉ định, thêm khoản nợ chưa có
+        const rm = new Set((o.remove || []).map(String)), rmN = S.tx.filter(x => rm.has(String(x.id))).length;
+        const have = new Set(S.tx.map(x => String(x.id))), add = o.tx.filter(x => x && x.id && x.date && x.vnd > 0 && !have.has(String(x.id)) && !rm.has(String(x.id)));
+        const haveD = new Set(S.debts.map(x => String(x.id))), addD = (o.debts || []).filter(x => x && x.id && x.amt > 0 && !haveD.has(String(x.id)));
         const inn = add.filter(x => x.kind === 'in').reduce((s, x) => s + x.vnd, 0), out = add.filter(x => x.kind !== 'in').reduce((s, x) => s + x.vnd, 0);
-        if (!add.length) return toast('Các giao dịch này đã có trong app');
-        if (await ask('Thêm ' + add.length + ' giao dịch (' + (o.label || '') + '): tiền vào ' + money(inn) + ', tiền ra ' + money(out) + '. Giao dịch đã có sẽ không bị lặp.', 'Thêm')) { add.forEach(x => { if (!x.kind) x.kind = 'out'; S.tx.push(x); }); persist(); render(); $('#b-in').value = ''; toast('Đã thêm ' + add.length + ' giao dịch'); }
+        if (!add.length && !rmN && !addD.length) return toast('Dữ liệu này đã có trong app');
+        const msg = [add.length ? 'thêm ' + add.length + ' giao dịch (vào ' + money(inn) + ', ra ' + money(out) + ')' : '', rmN ? 'gỡ ' + rmN + ' giao dịch không phải chi tiêu' : '', addD.length ? 'thêm ' + addD.length + ' khoản nợ' : ''].filter(Boolean).join('; ');
+        if (await ask((o.label ? o.label + ': ' : '') + msg + '. Dữ liệu đã có sẽ không bị lặp.', 'Đồng ý')) {
+          S.tx = S.tx.filter(x => !rm.has(String(x.id))); add.forEach(x => { if (!x.kind) x.kind = 'out'; S.tx.push(x); });
+          addD.forEach(x => S.debts.push(Object.assign({ paid: 0, done: false, note: '', dir: 'owe_me' }, x)));
+          persist(); render(); $('#b-in').value = ''; toast('Đã cập nhật dữ liệu');
+        }
         return;
       }
       if (o && o.cfg && !Array.isArray(o.tx)) { if (await loadConfig(o)) { $('#b-in').value = ''; rSettings(); } return; }
@@ -598,7 +605,7 @@ if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(reg => { reg.addEventListener('updatefound', () => { const w = reg.installing; w && w.addEventListener('statechange', () => { if (w.state === 'activated' && had) toast('Đã có bản mới, dùng từ lần mở sau', 4000); }); }); }).catch(() => {});
 }
-$('#ver').textContent = 'Phiên bản 3.2 · chạy offline · dữ liệu chỉ lưu trên máy này';
+$('#ver').textContent = 'Phiên bản 3.3 · chạy offline · dữ liệu chỉ lưu trên máy này';
 
 fillSelects(); render();
 setList(S.ui.list === 'shop' ? 'shop' : 'task');
