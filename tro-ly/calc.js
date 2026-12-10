@@ -289,6 +289,38 @@
     return { who: who ? who.charAt(0).toUpperCase() + who.slice(1) : '' };
   }
 
-  const Calc = { buyFor, fundPlan, annualNext, parseQuick, ics, parsePercent, round, floor, dec, parseAmount, fx, fxBack, cashback, dailyAllowance, annuity, flat, effectiveRate, split, daysBetween };
+  // Phân loại một dòng ghi nhanh: "cà phê 35k" → chi; "+2tr Hùng trả" / "nhận lương 17,8tr" → tiền vào;
+  // "mua hộ acb 200k" → nợ; "họp KH 14h mai" → lịch hẹn; còn lại → việc cần làm
+  const CAT_WORDS = [['an', /cà phê|cafe|coffee|ăn|cơm|phở|bún|trà|bánh|nước|bia|lẩu|quán|nhậu|sữa chua/i], ['dc', /grab|be |xanh sm|taxi|xăng|gửi xe|vé xe|sửa xe|đi lại|xe ôm/i],
+    ['sieuthi', /siêu thị|winmart|co\.?op|bách hóa|king food|circle k|gs25|7-eleven|ministop/i], ['mua', /shopee|lazada|tiki|tiktok shop|mua |quần|áo|giày/i],
+    ['hd', /điện|nước sinh hoạt|internet|wifi|cước|hóa đơn/i], ['nha', /tiền nhà|thuê nhà|tiền phòng/i], ['ai', /claude|chatgpt|openai|elevenlabs|gemini/i], ['dl', /du lịch|khách sạn|vé máy bay|homestay/i]];
+  function quickEntry(text, now, presets) {
+    const raw = String(text || '').trim();
+    if (!raw) return null;
+    // số tiền: có đơn vị (k, tr, triệu, nghìn, đ) hoặc số ≥ 1.000; không lấy giờ (14h, 9:30) hay ngày (2/1)
+    const re = /(^|[\s+])(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(k|tr|triệu|nghìn|ngàn|đ|vnd|₫)?(?=$|[\s,.;])/gi;
+    let m, money = null;
+    while ((m = re.exec(raw))) {
+      const unit = (m[3] || '').toLowerCase(), v = parseAmount(m[2] + (unit === 'triệu' ? 'tr' : unit === 'nghìn' || unit === 'ngàn' ? 'k' : unit === 'đ' || unit === 'vnd' || unit === '₫' ? '' : unit));
+      if (!(v > 0)) continue;
+      if (!unit && v < 1000) continue;
+      money = { v, at: m.index + m[1].length, len: m[0].length - m[1].length }; break;
+    }
+    if (money) {
+      let note = (raw.slice(0, money.at) + ' ' + raw.slice(money.at + money.len)).replace(/\s+/g, ' ').replace(/^[\s+\-:,]+|[\s:,]+$/g, '');
+      const bf = buyFor(note);
+      if (bf) return { type: 'debt', amt: money.v, who: bf.who, note };
+      const isIn = /^\+/.test(raw) || /(^|\s)(nhận|lương|thu|được chuyển|trả lại|hoàn tiền|thưởng)(\s|$)/i.test(note);
+      if (isIn) return { type: 'in', amt: money.v, cat: /lương/i.test(note) ? 'luong' : /hoàn tiền/i.test(note) ? 'hoan' : 'ck', note };
+      const pre = (presets || []).find(p => note && note.toLowerCase() === String(p.t).toLowerCase());
+      const cat = pre ? pre.cat : ((CAT_WORDS.find(([, r]) => r.test(' ' + note + ' ')) || ['khac'])[0]);
+      return { type: 'out', amt: money.v, cat, note };
+    }
+    const q = parseQuick(raw, now);
+    if (q.hasDate || q.time) return { type: 'event', title: q.title || raw, date: q.date, time: q.time, end: q.end, place: q.place };
+    return { type: 'task', title: raw };
+  }
+
+  const Calc = { quickEntry, buyFor, fundPlan, annualNext, parseQuick, ics, parsePercent, round, floor, dec, parseAmount, fx, fxBack, cashback, dailyAllowance, annuity, flat, effectiveRate, split, daysBetween };
   if (typeof module !== 'undefined' && module.exports) module.exports = Calc; else g.Calc = Calc;
 })(this);

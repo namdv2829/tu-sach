@@ -1,6 +1,6 @@
 // Service worker: lưu toàn bộ app vào máy để mở được khi không có mạng (kể cả ở nước ngoài).
 // Có mạng thì tải bản mới ở nền; lần mở sau dùng bản mới.
-const VERSION = 'v3.5';
+const VERSION = 'v4.0';
 const CACHE = 'troly-' + VERSION;
 const FILES = ['./', 'index.html', 'app.js', 'calc.js', 'manifest.webmanifest', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });

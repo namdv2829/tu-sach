@@ -7,8 +7,6 @@
 <meta name="description" content="Trợ lý cá nhân chạy offline: việc cần làm, lịch hẹn, thói quen, thu chi theo lịch tháng, quỹ tiết kiệm, ai nợ ai, danh sách mua sắm.">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Trợ lý">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
@@ -114,6 +112,8 @@ textarea{width:100%;border:0;background:var(--card);border-radius:12px;padding:1
   <section id="v-hom" class="view">
     <div class="top"><div><p class="sub" id="today"></p><h1>Hôm nay</h1></div>
       <svg class="ring" viewBox="0 0 100 100" aria-label="Tiến độ thói quen hôm nay"><circle class="b" cx="50" cy="50" r="40"/><circle id="ring" class="f" cx="50" cy="50" r="40" stroke-dasharray="251.327" stroke-dashoffset="251.327" transform="rotate(-90 50 50)"/></svg></div>
+    <div class="group" style="margin-top:14px"><form class="inline" id="quickf"><input id="quickin" maxlength="120" placeholder="Ghi nhanh: cà phê 35k · họp 14h mai" enterkeyhint="done" autocomplete="off" aria-label="Ghi nhanh"><button class="mini pri" type="submit">Ghi</button></form></div>
+    <p class="foot">Có số tiền → chi tiêu · có ngày giờ → lịch hẹn · còn lại → việc. “+2tr …” là tiền vào, “mua hộ tên 200k” là cho nợ.</p>
     <p class="hdr">Ghi chi nhanh<b>chạm: ghi ngay · chạm 2 lần: sửa giá</b></p><div class="chips" id="chips"></div>
     <div id="todo-wrap"><p class="hdr">Cần xử lý</p><div class="group" id="todo"></div></div>
     <p class="hdr">Lịch hôm nay</p><div class="group" id="evtoday"></div>

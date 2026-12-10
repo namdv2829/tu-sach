@@ -131,3 +131,24 @@ eq(C.buyFor('Cà phê'), null);
 eq(C.buyFor('mua hộp sữa'), null, '"hộp" không phải "hộ"');
 eq(C.buyFor('thợ mua'), null);
 console.log('Mua hộ: OK — tổng ' + n + ' kiểm tra');
+
+// ---- ghi nhanh từ widget ----
+const Q = s => C.quickEntry(s, NOWQ, [{ t: 'Gửi xe', amt: 5000, cat: 'dc' }]);
+eq(Q('cà phê 35k'), { type: 'out', amt: 35000, cat: 'an', note: 'cà phê' });
+eq(Q('35k cà phê'), { type: 'out', amt: 35000, cat: 'an', note: 'cà phê' });
+eq(Q('Grab 74.000'), { type: 'out', amt: 74000, cat: 'dc', note: 'Grab' });
+eq(Q('Shopee 1,2tr'), { type: 'out', amt: 1200000, cat: 'mua', note: 'Shopee' });
+eq(Q('gửi xe 5000'), { type: 'out', amt: 5000, cat: 'dc', note: 'gửi xe' });
+eq(Q('winmart 186.500đ'), { type: 'out', amt: 186500, cat: 'sieuthi', note: 'winmart' });
+eq(Q('tiền điện 600k'), { type: 'out', amt: 600000, cat: 'hd', note: 'tiền điện' });
+eq(Q('quà sinh nhật 500k'), { type: 'out', amt: 500000, cat: 'khac', note: 'quà sinh nhật' });
+eq(Q('+2tr Hùng trả'), { type: 'in', amt: 2000000, cat: 'ck', note: 'Hùng trả' });
+eq(Q('nhận lương 17,8tr'), { type: 'in', amt: 17800000, cat: 'luong', note: 'nhận lương' });
+eq(Q('mua hộ acb 200k'), { type: 'debt', amt: 200000, who: 'Acb', note: 'mua hộ acb' });
+eq(Q('Họp KH Gas One 14h30 mai'), { type: 'event', title: 'Họp KH Gas One', date: '2026-12-11', time: '14:30', end: '', place: '' });
+eq(Q('họp team 9h'), { type: 'event', title: 'họp team', date: '2026-12-10', time: '09:00', end: '', place: '' }, '14h/9h không bị hiểu là tiền');
+eq(Q('Sinh nhật mẹ 12/12'), { type: 'event', title: 'Sinh nhật mẹ', date: '2026-12-12', time: '', end: '', place: '' }, '12/12 không bị hiểu là tiền');
+eq(Q('Gọi lại cho anh Tuấn'), { type: 'task', title: 'Gọi lại cho anh Tuấn' });
+eq(Q('mua 2 hộp sữa'), { type: 'task', title: 'mua 2 hộp sữa' }, 'số nhỏ không đơn vị không phải tiền');
+eq(Q(''), null);
+console.log('Ghi nhanh: OK — tổng ' + n + ' kiểm tra');
