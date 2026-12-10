@@ -46,8 +46,10 @@
       v = parseFloat(a.split(thou).join('') + '.' + b);
     } else if (hasDot || hasCom) {
       const sep = hasDot ? '.' : ',';
-      // dạng 1.234.567 hoặc 1,234 → phân cách hàng nghìn; còn lại → thập phân
-      if (new RegExp('^\\d{1,3}(\\' + sep + '\\d{3})+$').test(num)) v = parseFloat(num.split(sep).join(''));
+      // theo cách viết Việt Nam: một dấu phẩy là thập phân (12,5 · 8,875);
+      // dấu chấm chia nhóm 3 số (1.234 · 1.234.567) hoặc nhiều dấu phẩy (1,234,567) là phân cách hàng nghìn
+      const groups = new RegExp('^\\d{1,3}(\\' + sep + '\\d{3})+$').test(num);
+      if (groups && (sep === '.' || num.split(',').length > 2)) v = parseFloat(num.split(sep).join(''));
       else if ((num.split(sep).length) === 2) v = parseFloat(num.replace(sep, '.'));
       else return NaN;
     } else v = parseFloat(num);
@@ -166,6 +168,13 @@
     return Math.round((u(b) - u(a)) / 864e5);
   }
 
-  const Calc = { round, floor, dec, parseAmount, fx, fxBack, cashback, dailyAllowance, annuity, flat, effectiveRate, split, daysBetween };
+  // Phần trăm: dấu chấm hay phẩy đều là dấu thập phân (2,5 = 2.5; 8,875 = 8.875)
+  function parsePercent(s) {
+    const t = String(s ?? '').trim().replace('%', '').replace(/\s/g, '');
+    if (!/^\d+([.,]\d+)?$/.test(t)) return NaN;
+    return parseFloat(t.replace(',', '.'));
+  }
+
+  const Calc = { parsePercent, round, floor, dec, parseAmount, fx, fxBack, cashback, dailyAllowance, annuity, flat, effectiveRate, split, daysBetween };
   if (typeof module !== 'undefined' && module.exports) module.exports = Calc; else g.Calc = Calc;
 })(this);

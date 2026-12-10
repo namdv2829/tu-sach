@@ -20,7 +20,11 @@ eq(C.parseAmount('12.50'), 12.5);
 eq(C.parseAmount('12,5'), 12.5);
 eq(C.parseAmount('1,234.56'), 1234.56);
 eq(C.parseAmount('1.234,56'), 1234.56);
-eq(C.parseAmount('1,234'), 1234);
+eq(C.parseAmount('1,234'), 1.234, 'một dấu phẩy là thập phân (cách viết VN)');
+eq(C.parseAmount('1,234,567'), 1234567);
+eq(C.parseAmount('8,875'), 8.875);
+eq(C.parsePercent('8,875'), 8.875); eq(C.parsePercent('2.5'), 2.5); eq(C.parsePercent('18'), 18); eq(C.parsePercent('3 %'), 3);
+assert(Number.isNaN(C.parsePercent('1.2.3'))); n++;
 eq(C.parseAmount('120.000đ'), 120000);
 assert(Number.isNaN(C.parseAmount('abc'))); assert(Number.isNaN(C.parseAmount('1.2.3k'))); n += 2;
 
