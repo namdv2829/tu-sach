@@ -42,10 +42,11 @@ const isIn = t => t.kind === 'in';
 
 /* ---------- lưu trữ ---------- */
 const KEY = 'troly.v1';
-const blank = () => ({ v: 2, cfg: { budgets: {}, cards: [{ n: 'Tiền mặt / chuyển khoản' }], reminders: [], goal: '', exam: '' }, hab: {}, tx: [], les: [], rates: {}, ui: {} });
+const blank = () => ({ v: 3, ev: [], cfg: { budgets: {}, cards: [{ n: 'Tiền mặt / chuyển khoản' }], reminders: [], goal: '', exam: '' }, hab: {}, tx: [], les: [], rates: {}, ui: {} });
 let S;
 try { S = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { S = blank(); }
 S.tx.forEach(t => { if (!t.kind) t.kind = 'out'; });
+if (!Array.isArray(S.ev)) S.ev = [];
 function persist() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Không lưu được: bộ nhớ đầy hoặc bị chặn.'); } }
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 
@@ -85,13 +86,19 @@ function rHome() {
   });
   $('#allow').innerHTML = rows.join('') || '<p class="empty">Đặt ngân sách trong Cài đặt để thấy mỗi ngày còn được tiêu bao nhiêu.</p>';
 
+  const nowHM = pad(NOW.getHours()) + ':' + pad(NOW.getMinutes());
+  const evs = evOn(TODAY);
+  $('#evtoday').innerHTML = (evs.length ? evs.map(e => evRow(e, e.time && (e.end || e.time) < nowHM)).join('') : '<p class="empty">Không có lịch hẹn hôm nay.</p>')
+    + '<div class="row tap" data-add-ev="' + TODAY + '" role="button" tabindex="0"><span class="main" style="color:var(--tint);font-weight:500">Thêm lịch hẹn</span><span class="chev">+</span></div>';
   const list = [];
-  for (let i = 0; i <= 31 && list.length < 6; i++) {
+  for (let i = 1; i <= 14; i++) { const d = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + i); evOn(key(d)).forEach(e => list.push([i === 1 ? 'Ngày mai' : DOW[d.getDay()] + ' ' + dm(key(d)), (e.time ? e.time + ' · ' : '') + e.title, i, e.id])); }
+  for (let i = 0; i <= 31 && list.length < 8; i++) {
     const d = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + i);
     const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(), ym2 = d.getFullYear() + '-' + pad(d.getMonth() + 1);
     S.cfg.reminders.forEach(r => { if (Math.min(r.day, last) === d.getDate() && !(r.until && ym2 > r.until)) list.push([i === 0 ? 'Hôm nay' : i === 1 ? 'Ngày mai' : DOW[d.getDay()] + ' ' + dm(key(d)), r.t, i]); });
   }
-  $('#dues').innerHTML = list.length ? list.map(([a, b, i]) => `<div class="row"><span class="main">${esc(b)}</span><span class="val${i === 0 ? ' red' : ''}">${esc(a)}</span></div>`).join('') : '<p class="empty">Chưa có nhắc nào. Thêm trong Cài đặt.</p>';
+  list.sort((a, b) => a[2] - b[2]);
+  $('#dues').innerHTML = list.length ? list.slice(0, 8).map(([a, b, i, id]) => `<div class="row${id ? ' tap' : ''}"${id ? ` data-ev="${id}" role="button" tabindex="0"` : ''}><span class="main">${esc(b)}</span><span class="val${i === 0 ? ' red' : ''}">${esc(a)}</span></div>`).join('') : '<p class="empty">Chưa có nhắc nào. Thêm trong Cài đặt.</p>';
 
   const g = S.cfg.goal ? C.daysBetween(NOW, fromKey(S.cfg.goal)) : null;
   let m = null; if (S.cfg.exam) { const [y, mo] = S.cfg.exam.split('-').map(Number); m = (y - NOW.getFullYear()) * 12 + (mo - 1 - NOW.getMonth()); }
@@ -122,15 +129,16 @@ function rMonth() {
   for (let d = 1; d <= last; d++) {
     const k = ym + '-' + pad(d), b = byDay[k];
     const lab = d + ' tháng ' + (m + 1) + (b ? (b.o ? ', chi ' + money(b.o) : '') + (b.i ? ', vào ' + money(b.i) : '') : '');
-    html += `<button type="button" class="day${k === TODAY ? ' today' : ''}${k === SEL ? ' sel' : ''}" data-day="${k}" aria-label="${esc(lab)}"><span class="d">${d}</span>${b && b.o ? `<span class="o${b.o > 1e6 ? ' big' : ''}">${short(b.o)}</span>` : ''}${b && b.i ? `<span class="i">+${short(b.i)}</span>` : ''}</button>`;
+    const ne = S.ev.filter(e => e.date === k).length;
+    html += `<button type="button" class="day${k === TODAY ? ' today' : ''}${k === SEL ? ' sel' : ''}" data-day="${k}" aria-label="${esc(lab + (ne ? ', ' + ne + ' lịch hẹn' : ''))}"><span class="d">${d}</span>${ne ? '<span class="e"></span>' : ''}${b && b.o ? `<span class="o${b.o > 1e6 ? ' big' : ''}">${short(b.o)}</span>` : ''}${b && b.i ? `<span class="i">+${short(b.i)}</span>` : ''}</button>`;
   }
   $('#days').innerHTML = html;
 
   if (!SEL.startsWith(ym)) SEL = ym === TODAY.slice(0, 7) ? TODAY : ym + '-01';
-  const sd = fromKey(SEL), items = S.tx.filter(t => t.date === SEL).sort((a, b) => a.id - b.id);
-  $('#dtitle').textContent = DOW[sd.getDay()] + ', ' + sd.getDate() + '/' + (sd.getMonth() + 1) + (items.length ? '' : ' · chưa có khoản nào');
-  $('#dlist').innerHTML = items.map(t => `<div class="row tap" data-edit="${t.id}" role="button" tabindex="0"><div class="main">${esc(t.note || catName(t.cat))}<small>${esc(catName(t.cat))}${isIn(t) ? '' : ' · ' + esc(t.card)}${t.cur !== 'VND' ? ' · ' + money(t.amt, t.cur) + ' × ' + t.rate.toLocaleString('vi-VN') + (t.fee ? ' + phí ' + money(t.fee) : '') : ''}</small></div><span class="val strong${isIn(t) ? ' green' : ''}">${isIn(t) ? '+' : ''}${money(t.vnd)}</span><span class="chev">›</span></div>`).join('')
-    + `<div class="row tap" data-add-day="${SEL}" role="button" tabindex="0"><span class="main" style="color:var(--tint);font-weight:500">Thêm khoản cho ngày này</span><span class="chev">+</span></div>`;
+  const sd = fromKey(SEL), items = S.tx.filter(t => t.date === SEL).sort((a, b) => a.id - b.id), devs = evOn(SEL);
+  $('#dtitle').textContent = DOW[sd.getDay()] + ', ' + sd.getDate() + '/' + (sd.getMonth() + 1) + (items.length || devs.length ? '' : ' · trống');
+  $('#dlist').innerHTML = devs.map(e => evRow(e)).join('') + items.map(t => `<div class="row tap" data-edit="${t.id}" role="button" tabindex="0"><div class="main">${esc(t.note || catName(t.cat))}<small>${esc(catName(t.cat))}${isIn(t) ? '' : ' · ' + esc(t.card)}${t.cur !== 'VND' ? ' · ' + money(t.amt, t.cur) + ' × ' + t.rate.toLocaleString('vi-VN') + (t.fee ? ' + phí ' + money(t.fee) : '') : ''}</small></div><span class="val strong${isIn(t) ? ' green' : ''}">${isIn(t) ? '+' : ''}${money(t.vnd)}</span><span class="chev">›</span></div>`).join('')
+    + `<div class="row tap" data-add-day="${SEL}" role="button" tabindex="0"><span class="main" style="color:var(--tint);font-weight:500">Thêm khoản hoặc lịch hẹn</span><span class="chev">+</span></div>`;
 
   const byCat = {}; mon.filter(t => !isIn(t)).forEach(t => byCat[t.cat] = (byCat[t.cat] || 0) + t.vnd);
   $('#budgets').innerHTML = OUT_CATS.map(([id, nm]) => {
@@ -151,10 +159,14 @@ function rMonth() {
 }
 
 /* ---------- Thêm / sửa khoản ---------- */
-let KIND = 'out', EDIT = null;
+let KIND = 'out', EDIT = null, EDIT_EV = false;
 function setKind(k) {
   KIND = k;
   $$('[data-kind]').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === k));
+  const ev = k === 'ev';
+  $('#evbox').hidden = $('#g-ev').hidden = $('#sh-ics').hidden = !ev; $('#amtbox').hidden = $('#g-money').hidden = ev;
+  $('#sh-title').textContent = EDIT ? (ev ? 'Sửa lịch hẹn' : 'Sửa khoản') : (ev ? 'Lịch hẹn mới' : 'Khoản mới');
+  if (ev) return;
   const cats = k === 'in' ? IN_CATS : OUT_CATS, old = $('#cat').value;
   $('#cat').innerHTML = cats.map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('');
   if (cats.some(c => c[0] === old)) $('#cat').value = old;
@@ -163,11 +175,53 @@ function setKind(k) {
   $('#amtbox').classList.toggle('in', k === 'in');
   previewTx();
 }
+function evOn(k) { return S.ev.filter(e => e.date === k).sort((a, b) => (a.time || '99').localeCompare(b.time || '99') || a.id - b.id); }
+function evRow(e, past) {
+  return `<div class="row tap${past ? ' past' : ''}" data-ev="${e.id}" role="button" tabindex="0"><span class="time">${e.time ? esc(e.time) : 'Cả ngày'}</span><div class="main">${esc(e.title)}<small>${[e.end ? 'đến ' + e.end : '', e.place, e.note].filter(Boolean).map(esc).join(' · ')}</small></div><span class="chev">›</span></div>`;
+}
+function openEvent(ev, day) {
+  EDIT = ev || null; EDIT_EV = true;
+  $('#sh-save').textContent = ev ? 'Lưu' : 'Thêm'; $('#sh-del').hidden = !ev;
+  $('#sh-del').textContent = 'Xóa lịch hẹn';
+  $('#qtext').value = ''; $('#qprev').textContent = 'Gõ tự nhiên: “Gặp anh Tuấn thứ 2 9h-10h tại VP”';
+  $('#ev-title').value = ev ? ev.title : ''; $('#ev-date').value = ev ? ev.date : (day || TODAY);
+  $('#ev-time').value = ev ? ev.time || '' : ''; $('#ev-end').value = ev ? ev.end || '' : '';
+  $('#ev-place').value = ev ? ev.place || '' : ''; $('#ev-note').value = ev ? ev.note || '' : '';
+  setKind('ev'); if (!$('#sheet').open) $('#sheet').showModal();
+  if (!ev) setTimeout(() => $('#qtext').focus(), 50);
+}
+function quick() {
+  const t = $('#qtext').value.trim(); if (!t) return;
+  const r = C.parseQuick(t, new Date());
+  $('#ev-title').value = r.title; $('#ev-date').value = r.date; $('#ev-time').value = r.time; $('#ev-end').value = r.end; if (r.place) $('#ev-place').value = r.place;
+  const d = fromKey(r.date), diff = C.daysBetween(NOW, d);
+  $('#qprev').textContent = (diff === 0 ? 'Hôm nay' : diff === 1 ? 'Ngày mai' : DOW[d.getDay()]) + ', ' + dm(r.date) + (d.getFullYear() !== NOW.getFullYear() ? '/' + d.getFullYear() : '') + (r.time ? ' · ' + r.time + (r.end ? '–' + r.end : '') : ' · cả ngày') + (r.place ? ' · ' + r.place : '');
+}
+function saveEvent(thenIcs) {
+  const title = $('#ev-title').value.trim(), date = $('#ev-date').value;
+  if (!title) { toast('Nhập tiêu đề lịch hẹn'); $('#qtext').focus(); return null; }
+  if (!date) { toast('Chọn ngày'); return null; }
+  const time = $('#ev-time').value, end = time ? $('#ev-end').value : '';
+  if (end && end <= time) { toast('Giờ kết thúc phải sau giờ bắt đầu'); return null; }
+  const e = { id: EDIT ? EDIT.id : Date.now(), date, time, end, title: title.slice(0, 100), place: $('#ev-place').value.trim().slice(0, 100), note: $('#ev-note').value.trim().slice(0, 200) };
+  if (EDIT) S.ev[S.ev.findIndex(x => x.id === EDIT.id)] = e; else S.ev.push(e);
+  SEL = date; const d = fromKey(date); VIEW = { y: d.getFullYear(), m: d.getMonth() };
+  persist(); $('#sheet').close(); render();
+  toast((EDIT ? 'Đã lưu ' : 'Đã thêm ') + dm(date) + (time ? ' ' + time : '') + ' · ' + e.title);
+  if (thenIcs) exportIcs(e);
+  return e;
+}
+function exportIcs(e) {
+  const n = new Date(), stamp = n.getUTCFullYear() + pad(n.getUTCMonth() + 1) + pad(n.getUTCDate()) + 'T' + pad(n.getUTCHours()) + pad(n.getUTCMinutes()) + pad(n.getUTCSeconds()) + 'Z';
+  const blob = new Blob([C.ics(e, stamp)], { type: 'text/calendar;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'lich-hen-' + e.date + '.ics';
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
 function openSheet(tx, day) {
-  EDIT = tx || null;
-  $('#sh-title').textContent = tx ? 'Sửa khoản' : 'Khoản mới';
+  EDIT = tx || null; EDIT_EV = false;
   $('#sh-save').textContent = tx ? 'Lưu' : 'Thêm';
-  $('#sh-del').hidden = !tx;
+  $('#sh-del').hidden = !tx; $('#sh-del').textContent = 'Xóa khoản này';
+  $('#ev-date').value = day || TODAY;
   $('#cur').value = tx ? tx.cur : (S.ui.cur || 'VND');
   $('#card').value = tx && tx.card ? tx.card : (S.ui.card || S.cfg.cards[0].n); if ($('#card').selectedIndex < 0) $('#card').selectedIndex = 0;
   setKind(tx ? tx.kind : 'out');
@@ -176,7 +230,7 @@ function openSheet(tx, day) {
   $('#dt').value = tx ? tx.date : (day || TODAY);
   $('#note').value = tx ? tx.note || '' : '';
   previewTx();
-  $('#sheet').showModal();
+  if (!$('#sheet').open) $('#sheet').showModal();
   if (!tx) setTimeout(() => $('#amt').focus(), 50);
 }
 function previewTx() {
@@ -306,8 +360,10 @@ document.addEventListener('click', async e => {
   if (ds.go) return go(ds.go);
   if (ds.add !== undefined) return openSheet(null, $('#v-thang').hidden ? TODAY : SEL);
   if (ds.addDay) return openSheet(null, ds.addDay);
+  if (ds.addEv) return openEvent(null, ds.addEv);
+  if (ds.ev) { const ev = S.ev.find(x => String(x.id) === ds.ev); if (ev) openEvent(ev); return; }
   if (ds.edit) { const tx = S.tx.find(x => String(x.id) === ds.edit); if (tx) openSheet(tx); return; }
-  if (ds.kind) return setKind(ds.kind);
+  if (ds.kind) { if (EDIT) return; if (ds.kind === 'ev' && KIND !== 'ev') { openEvent(null, KIND === 'ev' ? $('#ev-date').value : ($('#dt').value || TODAY)); return; } if (ds.kind !== 'ev' && KIND === 'ev') openSheet(null, $('#ev-date').value); setKind(ds.kind); return; }
   if (ds.tool) return tool(ds.tool);
   if (ds.day) { SEL = ds.day; rMonth(); return; }
   if (ds.h) { const h = Object.assign({}, S.hab[TODAY]); h[ds.h] = !h[ds.h]; S.hab[TODAY] = h; persist(); rHome(); rMonth(); return; }
@@ -316,8 +372,10 @@ document.addEventListener('click', async e => {
   switch (t.id) {
     case 'mprev': case 'mnext': { const d = new Date(VIEW.y, VIEW.m + (t.id === 'mnext' ? 1 : -1), 1); VIEW = { y: d.getFullYear(), m: d.getMonth() }; SEL = key(d).slice(0, 7) === TODAY.slice(0, 7) ? TODAY : key(d); rMonth(); return; }
     case 'sh-cancel': return $('#sheet').close();
-    case 'sh-save': return saveSheet();
-    case 'sh-del': if (EDIT && await ask('Xóa khoản ' + money(EDIT.vnd) + ' ngày ' + dm(EDIT.date) + '?')) { S.tx = S.tx.filter(x => x.id !== EDIT.id); persist(); $('#sheet').close(); render(); toast('Đã xóa'); } return;
+    case 'sh-save': return KIND === 'ev' ? saveEvent(false) : saveSheet();
+    case 'sh-ics': return saveEvent(true);
+    case 'sh-del': if (EDIT && EDIT_EV) { if (await ask('Xóa lịch hẹn "' + EDIT.title + '" ngày ' + dm(EDIT.date) + '?')) { S.ev = S.ev.filter(x => x.id !== EDIT.id); persist(); $('#sheet').close(); render(); toast('Đã xóa'); } return; }
+      if (EDIT && await ask('Xóa khoản ' + money(EDIT.vnd) + ' ngày ' + dm(EDIT.date) + '?')) { S.tx = S.tx.filter(x => x.id !== EDIT.id); persist(); $('#sheet').close(); render(); toast('Đã xóa'); } return;
     case 'addcard': if (!readSettings()) return; S.cfg.cards.push({ n: 'Thẻ mới ' + (S.cfg.cards.length + 1) }); rSettings(); return;
     case 's-save': if (readSettings()) { persist(); fillSelects(); render(); rSettings(); toast('Đã lưu cài đặt'); } return;
     case 'copy': try { await navigator.clipboard.writeText($('#sum').value); toast('Đã sao chép'); } catch (er) { $('#sum').select(); toast('Giữ để chọn rồi sao chép'); } return;
@@ -334,6 +392,8 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button]')) { e.preventDefault(); e.target.click(); } });
 $('#sheet').addEventListener('click', e => { if (e.target === $('#sheet')) $('#sheet').close(); });
+$('#qtext').addEventListener('input', quick);
+$('#qtext').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveEvent(false); } });
 $('#amt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveSheet(); } });
 ['#amt', '#cur', '#card'].forEach(s => $(s).addEventListener('input', previewTx));
 $('#d-cur').addEventListener('change', () => { S.ui.dcur = $('#d-cur').value; persist(); syncDoi(); rDoi(); });
@@ -348,7 +408,7 @@ if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(reg => { reg.addEventListener('updatefound', () => { const w = reg.installing; w && w.addEventListener('statechange', () => { if (w.state === 'activated' && had) toast('Đã có bản mới, dùng từ lần mở sau', 4000); }); }); }).catch(() => {});
 }
-$('#ver').textContent = 'Phiên bản 2.0 · chạy offline · dữ liệu chỉ lưu trên máy này';
+$('#ver').textContent = 'Phiên bản 2.1 · chạy offline · dữ liệu chỉ lưu trên máy này';
 
 fillSelects(); syncDoi(); render();
 go(S.ui.tab && S.ui.tab !== 'cai' && $('#v-' + S.ui.tab) ? S.ui.tab : 'hom');

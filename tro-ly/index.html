@@ -43,6 +43,8 @@ h1{font-size:34px;font-weight:700;letter-spacing:-.025em;line-height:1.1;margin:
 .row .val{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink2);text-align:right}
 .row .val.strong{color:var(--ink);font-weight:600}
 .row small{display:block;font-size:13px;color:var(--ink2);margin-top:1px}
+.time{flex:none;width:54px;font-weight:600;font-variant-numeric:tabular-nums}
+.row.past{opacity:.45}
 .tap{cursor:pointer}.tap:active{background:var(--fill)}
 .chev{color:var(--ink3);font-size:20px;line-height:1}
 .num{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
@@ -73,7 +75,7 @@ textarea{width:100%;border:0;background:var(--card);border-radius:12px;padding:1
 <body>
 <div class="wrap">
   <div class="nav">
-    <button class="nb" type="button" data-add aria-label="Thêm khoản thu chi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="nb" type="button" data-add aria-label="Thêm khoản thu chi hoặc lịch hẹn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
     <button class="nb" type="button" data-go="cai" aria-label="Cài đặt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
 
@@ -92,6 +94,7 @@ textarea{width:100%;border:0;background:var(--card);border-radius:12px;padding:1
   <section id="v-hom" class="view">
     <div class="top"><div><p class="sub" id="today"></p><h1>Hôm nay</h1></div>
       <svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="b" cx="50" cy="50" r="40"/><circle id="ring" class="f" cx="50" cy="50" r="40" stroke-dasharray="251.327" stroke-dashoffset="251.327" transform="rotate(-90 50 50)"/></svg></div>
+    <p class="hdr">Lịch hôm nay</p><div class="group" id="evtoday"></div>
     <p class="hdr" id="ringtxt"></p><div class="group" id="habits"></div>
     <p class="hdr">Còn được tiêu mỗi ngày</p><div class="group" id="allow"></div>
     <p class="hdr">Sắp tới</p><div class="group" id="dues"></div>
@@ -114,6 +117,8 @@ textarea{width:100%;border:0;background:var(--card);border-radius:12px;padding:1
 .day.today .d{color:var(--red);font-weight:600}
 .day.sel .d{background:var(--tint);color:var(--ontint);font-weight:600}
 .day.sel.today .d{background:var(--red);color:#fff}
+.day .e{width:5px;height:5px;border-radius:50%;background:var(--ink2);margin:1px 0}
+.day.sel .e{background:var(--ink)}
 .day .o,.day .i{font-size:10.5px;line-height:1.2;letter-spacing:-.03em;white-space:nowrap}
 .day .o{color:var(--ink2)}.day .o.big{color:var(--ink);font-weight:700}
 .day .i{color:var(--green);font-weight:600}
@@ -247,6 +252,10 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 .amtbox input{border:0;background:transparent;text-align:center;font-size:44px;font-weight:700;letter-spacing:-.03em;width:100%;font-variant-numeric:tabular-nums;outline:0}
 .amtbox input::placeholder{color:var(--ink3)}
 .amtbox.in input{color:var(--green)}
+.qbox{padding:14px 0 4px;text-align:left}
+.qbox input{font-size:19px;font-weight:500;letter-spacing:-.01em;text-align:left;background:var(--card);border-radius:12px;padding:0 16px;min-height:52px}
+.qbox .sub{margin:8px 16px 0}
+.qbox .sub{min-height:20px}
 .alert .box{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:270px;background:var(--card);border-radius:14px;text-align:center;overflow:hidden}
 .alert p{padding:18px 16px;font-size:15px;line-height:1.35}
 .alert .acts{display:grid;grid-template-columns:1fr 1fr;border-top:.5px solid var(--sep)}
@@ -255,9 +264,19 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 </style>
 <dialog id="sheet"><div class="sheet" role="document">
   <div class="sbar"><button type="button" id="sh-cancel">Hủy</button><b id="sh-title">Khoản mới</b><button type="button" id="sh-save">Thêm</button></div>
-  <div class="seg" role="group" aria-label="Loại khoản"><button type="button" data-kind="out" aria-pressed="true">Tiền ra</button><button type="button" data-kind="in" aria-pressed="false">Tiền vào</button></div>
+  <div class="seg" role="group" aria-label="Loại"><button type="button" data-kind="out" aria-pressed="true">Tiền ra</button><button type="button" data-kind="in" aria-pressed="false">Tiền vào</button><button type="button" data-kind="ev" aria-pressed="false">Lịch hẹn</button></div>
   <div class="amtbox" id="amtbox"><input id="amt" inputmode="decimal" placeholder="0" autocomplete="off" aria-label="Số tiền"><p class="sub" id="fxprev" aria-live="polite">Gõ 50k, 1,5tr hoặc 85000</p></div>
-  <div class="group" style="margin-top:12px">
+  <div class="amtbox qbox" id="evbox" hidden><input id="qtext" placeholder="Họp KH 14h30 mai" autocomplete="off" aria-label="Gõ nhanh lịch hẹn"><p class="sub" id="qprev">Gõ tự nhiên: “Gặp anh Tuấn thứ 2 9h-10h tại VP”</p></div>
+  <div class="group" id="g-ev" style="margin-top:12px" hidden>
+    <label class="field"><span>Tiêu đề</span><input id="ev-title" maxlength="100" placeholder="Bắt buộc"></label>
+    <label class="field"><span>Ngày</span><input id="ev-date" type="date"></label>
+    <label class="field"><span>Bắt đầu</span><input id="ev-time" type="time"></label>
+    <label class="field"><span>Kết thúc</span><input id="ev-end" type="time"></label>
+    <label class="field"><span>Địa điểm</span><input id="ev-place" maxlength="100" placeholder="Tùy chọn"></label>
+    <label class="field"><span>Ghi chú</span><input id="ev-note" maxlength="200" placeholder="Tùy chọn"></label>
+  </div>
+  <button class="btn plain" type="button" id="sh-ics" style="margin-top:16px" hidden>Lưu và thêm vào Lịch iPhone</button>
+  <div class="group" id="g-money" style="margin-top:12px">
     <label class="field"><span>Loại tiền</span><select id="cur"></select></label>
     <label class="field"><span>Nhóm</span><select id="cat"></select></label>
     <label class="field" id="f-card"><span>Thẻ / nguồn</span><select id="card"></select></label>

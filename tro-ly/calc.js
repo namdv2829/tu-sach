@@ -175,6 +175,87 @@
     return parseFloat(t.replace(',', '.'));
   }
 
-  const Calc = { parsePercent, round, floor, dec, parseAmount, fx, fxBack, cashback, dailyAllowance, annuity, flat, effectiveRate, split, daysBetween };
+  // Đọc nhanh một dòng lịch hẹn tiếng Việt: "Họp KH Gas One 14h30 mai", "Gặp anh Tuấn thứ 5 9h-10h30 tại VP",
+  // "Call đối tác 2/1 15:00", "chiều 3h ngày kia cafe". Trả về {title, date 'YYYY-MM-DD', time 'HH:MM'|'', end, place}.
+  function parseQuick(text, now) {
+    now = now || new Date();
+    const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const p2 = n => String(n).padStart(2, '0');
+    const k = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+    let s = ' ' + String(text || '').replace(/\s+/g, ' ').trim() + ' ';
+    let date = null, time = '', end = '', place = '';
+    const cut = re => { const m = s.match(re); if (m) s = s.replace(m[0], ' '); return m; };
+    const add = n => { const d = new Date(base); d.setDate(d.getDate() + n); return d; };
+
+    // địa điểm: "tại ..." / "ở ..." / "@..." đến hết câu
+    let m = cut(/\s(?:tại|ở|@)\s*([^,;]+?)\s*$/i);
+    if (m) place = m[1].trim();
+
+    // giờ, có thể kèm buổi và khoảng: 9h, 14h30, 9:15, 9 giờ 15, 3h chiều, 9h-10h30
+    const T = '(\\d{1,2})\\s*(?:h|g|giờ|:)\\s*(\\d{2})?(?:\\s*(?:p|phút))?';
+    const toTime = (hh, mm, part) => {
+      let H = +hh; const M = mm ? +mm : 0;
+      if (part && /chiều|tối|pm/i.test(part) && H < 12) H += 12;
+      if (part && /trưa/i.test(part) && H < 11) H += 12;
+      if (part && /sáng|am/i.test(part) && H === 12) H = 0;
+      return H <= 23 && M <= 59 ? p2(H) + ':' + p2(M) : '';
+    };
+    const PART = '(sáng|trưa|chiều|tối|am|pm)';
+    m = cut(new RegExp('\\s' + PART + '?\\s*' + T + '\\s*(?:-|–|đến|tới)\\s*' + T + '\\s*' + PART + '?(?=\\s)', 'i'));
+    if (m) { const part = m[1] || m[6]; time = toTime(m[2], m[3], part); end = toTime(m[4], m[5], part); }
+    else {
+      // ưu tiên buổi đứng sau giờ ("7h tối") để không nuốt nhầm chữ phía trước ("Ăn tối 7h")
+      if ((m = cut(new RegExp('\\s' + T + '\\s*' + PART + '(?=\\s)', 'i')))) time = toTime(m[1], m[2], m[3]);
+      // buổi đứng trước giờ ("Ăn tối 7h", "cafe chiều 3h"): dùng để hiểu giờ nhưng giữ chữ đó trong tiêu đề
+      else if ((m = s.match(new RegExp('\\s' + PART + '\\s+(' + T + ')(?=\\s)', 'i')))) { time = toTime(m[3], m[4], m[1]); s = s.replace(m[2], ' '); }
+      else if ((m = cut(new RegExp('\\s' + T + '(?=\\s)', 'i')))) time = toTime(m[1], m[2]);
+    }
+    if (time && end && end <= time) end = '';
+
+    // ngày
+    const DOWS = [['chủ nhật|cn', 0], ['thứ hai|thứ 2|t2', 1], ['thứ ba|thứ 3|t3', 2], ['thứ tư|thứ 4|t4', 3], ['thứ năm|thứ 5|t5', 4], ['thứ sáu|thứ 6|t6', 5], ['thứ bảy|thứ 7|t7', 6]];
+    if ((m = cut(/\s(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?(?=\s)/))) {
+      const d = +m[1], mo = +m[2]; let y = m[3] ? +m[3] : base.getFullYear(); if (y < 100) y += 2000;
+      let dt = new Date(y, mo - 1, d);
+      if (dt.getMonth() === mo - 1 && dt.getDate() === d) { if (!m[3] && dt < base) dt = new Date(y + 1, mo - 1, d); date = dt; }
+    } else if (cut(/\s(?:hôm nay|hnay|bữa nay)(?=\s)/i)) date = base;
+    else if (cut(/\s(?:ngày kia|ngày mốt|mốt)(?=\s)/)) date = add(2);
+    else if (cut(/\s(?:ngày mai|mai)(?=\s)/)) date = add(1);
+    else {
+      for (const [names, dw] of DOWS) {
+        const mm2 = cut(new RegExp('\\s(?:(?:vào\\s)?(' + names + '))(\\s(?:tuần sau|tuần tới))?(?=\\s)', 'i'));
+        if (mm2) { const diff = (dw - base.getDay() + 7) % 7; date = add(mm2[2] ? diff + 7 : diff); break; } // cùng thứ với hôm nay → hôm nay
+      }
+    }
+    // "hôm nay" mặc định; nếu chỉ có giờ và giờ đã qua trong ngày thì vẫn để hôm nay (người dùng thấy và sửa)
+    const title = s.replace(/\s+(lúc|vào|ngày)(?=\s*$)/i, ' ').replace(/^[\s,;:-]+|[\s,;:-]+$/g, '').replace(/\s{2,}/g, ' ');
+    return { title, date: k(date || base), time, end, place };
+  }
+
+  // Tệp .ics để thêm vào Lịch iPhone (giờ địa phương của máy, nhắc trước 15 phút)
+  function ics(ev, stamp) {
+    const esc = t => String(t || '').replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+    const d = ev.date.replace(/-/g, '');
+    const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tro ly//VI', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', 'UID:' + ev.id + '@tro-ly', 'DTSTAMP:' + stamp];
+    if (ev.time) {
+      const [h, mi] = ev.time.split(':').map(Number);
+      const st = d + 'T' + ev.time.replace(':', '') + '00';
+      let en;
+      if (ev.end) en = d + 'T' + ev.end.replace(':', '') + '00';
+      else { const t = h * 60 + mi + 60; en = t < 1440 ? d + 'T' + String(Math.floor(t / 60)).padStart(2, '0') + String(t % 60).padStart(2, '0') + '00' : d + 'T235900'; }
+      L.push('DTSTART:' + st, 'DTEND:' + en);
+    } else {
+      const [y, mo, dd] = ev.date.split('-').map(Number); const n = new Date(y, mo - 1, dd + 1);
+      L.push('DTSTART;VALUE=DATE:' + d, 'DTEND;VALUE=DATE:' + n.getFullYear() + String(n.getMonth() + 1).padStart(2, '0') + String(n.getDate()).padStart(2, '0'));
+    }
+    L.push('SUMMARY:' + esc(ev.title));
+    if (ev.place) L.push('LOCATION:' + esc(ev.place));
+    if (ev.note) L.push('DESCRIPTION:' + esc(ev.note));
+    if (ev.time) L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc(ev.title), 'TRIGGER:-PT15M', 'END:VALARM');
+    L.push('END:VEVENT', 'END:VCALENDAR');
+    return L.join('\r\n') + '\r\n';
+  }
+
+  const Calc = { parseQuick, ics, parsePercent, round, floor, dec, parseAmount, fx, fxBack, cashback, dailyAllowance, annuity, flat, effectiveRate, split, daysBetween };
   if (typeof module !== 'undefined' && module.exports) module.exports = Calc; else g.Calc = Calc;
 })(this);

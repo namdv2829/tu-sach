@@ -82,3 +82,24 @@ eq(C.daysBetween(new Date(2026, 11, 10), new Date(2027, 2, 1)), 81);
 eq(C.daysBetween(new Date(2027, 2, 27, 23), new Date(2027, 2, 28, 1)), 1);
 
 console.log('OK — ' + n + ' kiểm tra đều đúng');
+
+// ---- lịch hẹn: hôm nay là thứ năm 10/12/2026 ----
+const NOWQ = new Date(2026, 11, 10, 9, 0);
+const q = s => C.parseQuick(s, NOWQ);
+eq(q('Họp KH Gas One 14h30 mai'), { title: 'Họp KH Gas One', date: '2026-12-11', time: '14:30', end: '', place: '' });
+eq(q('Gặp anh Tuấn thứ 2 9h-10h30 tại VP Q7'), { title: 'Gặp anh Tuấn', date: '2026-12-14', time: '09:00', end: '10:30', place: 'VP Q7' });
+eq(q('Call đối tác 2/1 15:00'), { title: 'Call đối tác', date: '2027-01-02', time: '15:00', end: '', place: '' }, 'ngày đã qua trong năm → năm sau');
+eq(q('cafe chiều 3h ngày kia'), { title: 'cafe chiều', date: '2026-12-12', time: '15:00', end: '', place: '' });
+eq(q('Họp team thứ 5'), { title: 'Họp team', date: '2026-12-10', time: '', end: '', place: '' }, 'cùng thứ → hôm nay');
+eq(q('Họp team thứ 5 tuần sau 8h'), { title: 'Họp team', date: '2026-12-17', time: '08:00', end: '', place: '' });
+eq(q('Ăn tối 7h tối CN @ nhà hàng Hoa'), { title: 'Ăn tối', date: '2026-12-13', time: '19:00', end: '', place: 'nhà hàng Hoa' });
+eq(q('Gửi báo giá 25/12/2026'), { title: 'Gửi báo giá', date: '2026-12-25', time: '', end: '', place: '' });
+eq(q('Gặp chị Mai 10 giờ 15'), { title: 'Gặp chị Mai', date: '2026-12-10', time: '10:15', end: '', place: '' }, 'tên Mai viết hoa không bị hiểu là ngày mai');
+eq(q('Họp 31/2').date, '2026-12-10', 'ngày không tồn tại thì bỏ qua');
+eq(q('Ăn tối 7h'), { title: 'Ăn tối', date: '2026-12-10', time: '19:00', end: '', place: '' });
+eq(q('Ăn tối 19h30 mai'), { title: 'Ăn tối', date: '2026-12-11', time: '19:30', end: '', place: '' });
+const I = C.ics({ id: 1, date: '2026-12-11', time: '14:30', end: '', title: 'Họp, KH', place: 'VP' }, '20261210T020000Z');
+assert(I.includes('DTSTART:20261211T143000') && I.includes('DTEND:20261211T153000') && I.includes('SUMMARY:Họp\\, KH') && I.includes('TRIGGER:-PT15M')); n++;
+const I2 = C.ics({ id: 2, date: '2026-12-31', time: '', title: 'Cả ngày' }, '20261210T020000Z');
+assert(I2.includes('DTSTART;VALUE=DATE:20261231') && I2.includes('DTEND;VALUE=DATE:20270101')); n++;
+console.log('Lịch hẹn: OK — tổng ' + n + ' kiểm tra');
