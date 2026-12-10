@@ -93,6 +93,7 @@ eq(q('cafe chiều 3h ngày kia'), { title: 'cafe chiều', date: '2026-12-12', 
 eq(q('Họp team thứ 5'), { title: 'Họp team', date: '2026-12-10', time: '', end: '', place: '' }, 'cùng thứ → hôm nay');
 eq(q('Họp team thứ 5 tuần sau 8h'), { title: 'Họp team', date: '2026-12-17', time: '08:00', end: '', place: '' });
 eq(q('Ăn tối 7h tối CN @ nhà hàng Hoa'), { title: 'Ăn tối', date: '2026-12-13', time: '19:00', end: '', place: 'nhà hàng Hoa' });
+eq(q('Gia hạn bảo hiểm 8/12').date, '2026-12-08', 'ngày vừa qua giữ năm nay');
 eq(q('Gửi báo giá 25/12/2026'), { title: 'Gửi báo giá', date: '2026-12-25', time: '', end: '', place: '' });
 eq(q('Gặp chị Mai 10 giờ 15'), { title: 'Gặp chị Mai', date: '2026-12-10', time: '10:15', end: '', place: '' }, 'tên Mai viết hoa không bị hiểu là ngày mai');
 eq(q('Họp 31/2').date, '2026-12-10', 'ngày không tồn tại thì bỏ qua');
@@ -103,3 +104,18 @@ assert(I.includes('DTSTART:20261211T143000') && I.includes('DTEND:20261211T15300
 const I2 = C.ics({ id: 2, date: '2026-12-31', time: '', title: 'Cả ngày' }, '20261210T020000Z');
 assert(I2.includes('DTSTART;VALUE=DATE:20261231') && I2.includes('DTEND;VALUE=DATE:20270101')); n++;
 console.log('Lịch hẹn: OK — tổng ' + n + ' kiểm tra');
+
+// ---- quỹ tiết kiệm (hôm nay 10/12/2026) ----
+// 30 tr, đã có 6 tr, hạn 6/2027 → tháng 12,1,2,3,4,5,6 = 7 tháng; 24 tr ÷ 7 = 3.428.571,4 → làm tròn lên 3.429.000
+eq(C.fundPlan(30e6, 6e6, '2027-06', NOWQ), { left: 24e6, months: 7, perMonth: 3429000 });
+eq(C.fundPlan(30e6, 31e6, '2027-06', NOWQ).perMonth, 0);
+eq(C.fundPlan(10e6, 4e6, '2026-12', NOWQ), { left: 6e6, months: 1, perMonth: 6e6 });
+eq(C.fundPlan(10e6, 4e6, '2026-11', NOWQ), { left: 6e6, months: 0, perMonth: 6e6, late: true });
+eq(C.fundPlan(10e6, 4e6, '', NOWQ), { left: 6e6, months: null, perMonth: null });
+// ---- ngày hằng năm ----
+let an = C.annualNext(12, 12, 1967, NOWQ); eq([an.days, an.age], [2, 59]);
+an = C.annualNext(10, 12, null, NOWQ); eq(an.days, 0, 'hôm nay');
+an = C.annualNext(5, 12, 1990, NOWQ); eq([C.daysBetween(NOWQ, an.date), an.age, an.date.getFullYear()], [360, 37, 2027]);
+an = C.annualNext(29, 2, 2000, NOWQ); eq([an.date.getMonth(), an.date.getDate()], [1, 28], '29/2 → 28/2/2027');
+an = C.annualNext(29, 2, null, new Date(2027, 2, 1)); eq([an.date.getFullYear(), an.date.getDate()], [2028, 29], '2028 nhuận');
+console.log('Quỹ & ngày hằng năm: OK — tổng ' + n + ' kiểm tra');

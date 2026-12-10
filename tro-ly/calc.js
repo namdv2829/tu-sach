@@ -217,7 +217,8 @@
     if ((m = cut(/\s(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?(?=\s)/))) {
       const d = +m[1], mo = +m[2]; let y = m[3] ? +m[3] : base.getFullYear(); if (y < 100) y += 2000;
       let dt = new Date(y, mo - 1, d);
-      if (dt.getMonth() === mo - 1 && dt.getDate() === d) { if (!m[3] && dt < base) dt = new Date(y + 1, mo - 1, d); date = dt; }
+      // ngày đã qua ≤ 60 ngày thì giữ năm nay (vd việc quá hạn), xa hơn thì hiểu là năm sau
+      if (dt.getMonth() === mo - 1 && dt.getDate() === d) { if (!m[3] && dt < base && daysBetween(dt, base) > 60) dt = new Date(y + 1, mo - 1, d); date = dt; }
     } else if (cut(/\s(?:hôm nay|hnay|bữa nay)(?=\s)/i)) date = base;
     else if (cut(/\s(?:ngày kia|ngày mốt|mốt)(?=\s)/)) date = add(2);
     else if (cut(/\s(?:ngày mai|mai)(?=\s)/)) date = add(1);
@@ -229,7 +230,9 @@
     }
     // "hôm nay" mặc định; nếu chỉ có giờ và giờ đã qua trong ngày thì vẫn để hôm nay (người dùng thấy và sửa)
     const title = s.replace(/\s+(lúc|vào|ngày)(?=\s*$)/i, ' ').replace(/^[\s,;:-]+|[\s,;:-]+$/g, '').replace(/\s{2,}/g, ' ');
-    return { title, date: k(date || base), time, end, place };
+    const out = { title, date: k(date || base), time, end, place };
+    Object.defineProperty(out, 'hasDate', { value: !!date }); // không liệt kê, để việc cần làm biết người dùng có gõ hạn hay không
+    return out;
   }
 
   // Tệp .ics để thêm vào Lịch iPhone (giờ địa phương của máy, nhắc trước 15 phút)
@@ -256,6 +259,26 @@
     return L.join('\r\n') + '\r\n';
   }
 
-  const Calc = { parseQuick, ics, parsePercent, round, floor, dec, parseAmount, fx, fxBack, cashback, dailyAllowance, annuity, flat, effectiveRate, split, daysBetween };
+  // Quỹ tiết kiệm: số tháng còn lại tính cả tháng hiện tại tới hết tháng hạn; số cần để dành mỗi tháng làm tròn LÊN đến 1.000 ₫
+  function fundPlan(target, saved, deadlineYM, now) {
+    now = now || new Date();
+    const left = Math.max(target - saved, 0);
+    if (!deadlineYM) return { left, months: null, perMonth: null };
+    const [y, m] = deadlineYM.split('-').map(Number);
+    const months = (y - now.getFullYear()) * 12 + (m - 1 - now.getMonth()) + 1;
+    if (months <= 0) return { left, months: 0, perMonth: left > 0 ? left : 0, late: left > 0 };
+    return { left, months, perMonth: left > 0 ? Math.ceil(left / months / 1000) * 1000 : 0 };
+  }
+  // Lần tới của một ngày hằng năm (29/2 rơi vào 28/2 ở năm không nhuận); trả về {date, days, age}
+  function annualNext(d, m, birthYear, now) {
+    now = now || new Date();
+    const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const at = y => { const last = new Date(y, m, 0).getDate(); return new Date(y, m - 1, Math.min(d, last)); };
+    let y = base.getFullYear(), dt = at(y);
+    if (dt < base) dt = at(++y);
+    return { date: dt, days: daysBetween(base, dt), age: birthYear ? y - birthYear : null };
+  }
+
+  const Calc = { fundPlan, annualNext, parseQuick, ics, parsePercent, round, floor, dec, parseAmount, fx, fxBack, cashback, dailyAllowance, annuity, flat, effectiveRate, split, daysBetween };
   if (typeof module !== 'undefined' && module.exports) module.exports = Calc; else g.Calc = Calc;
 })(this);
